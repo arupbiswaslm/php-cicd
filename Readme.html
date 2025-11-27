@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dockerized PHP App - Interactive Guide</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Highlight.js for syntax highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <!-- Added Dockerfile support explicitly -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/dockerfile.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        docker: '#0db7ed',
+                        php: '#777bb4',
+                        dark: '#1e293b',
+                        light: '#f8fafc'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f1f5f9; }
+        .card { transition: all 0.3s ease; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 300px;
+        }
+        .file-item:hover { background-color: #e0f2fe; cursor: pointer; }
+        .active-file { background-color: #0db7ed; color: white; }
+        .nav-btn.active { border-bottom: 3px solid #0db7ed; color: #0db7ed; font-weight: 700; }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        pre code {
+            border-radius: 0.5rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+        }
+
+        /* Pipeline Animation */
+        .pipeline-step { position: relative; }
+        .pipeline-step::after {
+            content: '→';
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+        .pipeline-step:last-child::after { content: ''; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+<!-- Navbar -->
+<nav class="bg-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+            <div class="flex items-center">
+                <span class="text-2xl font-bold text-docker">Docker<span class="text-php">PHP</span> Guide</span>
+            </div>
+            <div class="flex space-x-2 md:space-x-8 items-center overflow-x-auto" id="nav-container">
+                <button class="nav-btn active px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap" onclick="switchTab('dashboard')">Dashboard</button>
+                <button class="nav-btn px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap" onclick="switchTab('structure')">File Structure</button>
+                <button class="nav-btn px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap" onclick="switchTab('cicd')">CI/CD Pipeline</button>
+                <button class="nav-btn px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap" onclick="switchTab('config')">Config & Gotchas</button>
+                <button class="nav-btn px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 whitespace-nowrap" onclick="switchTab('troubleshoot')">Troubleshooter</button>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Main Content Area -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- DASHBOARD VIEW -->
+    <section id="dashboard" class="space-y-6">
+        <div class="bg-white rounded-xl shadow p-6">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">Project Overview</h2>
+            <p class="text-gray-600 mb-4">
+                This interactive guide covers a containerized PHP application served via Apache, utilizing Composer for dependency management.
+                It demonstrates a robust Docker development workflow, including <strong>CI/CD integration</strong> with GitHub Actions and PHPUnit testing.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Tech Stack Chart -->
+                <div class="bg-slate-50 rounded-lg p-4 flex flex-col items-center">
+                    <h3 class="font-semibold text-lg mb-2">Tech Stack Composition</h3>
+                    <div class="chart-container">
+                        <canvas id="stackChart"></canvas>
+                    </div>
+                    <p class="text-sm text-center text-gray-500 mt-2">Core components of the environment.</p>
+                </div>
+
+                <!-- Readiness Checklist -->
+                <div class="bg-slate-50 rounded-lg p-4">
+                    <h3 class="font-semibold text-lg mb-4 flex justify-between items-center">
+                        Setup Readiness
+                        <span id="readiness-percent" class="text-docker font-bold">0%</span>
+                    </h3>
+                    <div class="space-y-3">
+                        <label class="flex items-center space-x-3 p-3 bg-white rounded shadow-sm hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-5 w-5 text-docker" onchange="updateReadiness()" id="check-docker">
+                            <span class="text-gray-700">Install Docker Desktop / Engine</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-3 bg-white rounded shadow-sm hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-5 w-5 text-docker" onchange="updateReadiness()" id="check-git">
+                            <span class="text-gray-700">Install Git & GitHub Repo</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-3 bg-white rounded shadow-sm hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-5 w-5 text-docker" onchange="updateReadiness()" id="check-files">
+                            <span class="text-gray-700">Verify File Structure</span>
+                        </label>
+                        <label class="flex items-center space-x-3 p-3 bg-white rounded shadow-sm hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" class="form-checkbox h-5 w-5 text-docker" onchange="updateReadiness()" id="check-run">
+                            <span class="text-gray-700">Run <code>docker-compose up --build</code></span>
+                        </label>
+                    </div>
+                    <div class="mt-4">
+                        <div class="w-full bg-gray-200 rounded-full h-2.5">
+                            <div id="progress-bar" class="bg-docker h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FILE STRUCTURE VIEW -->
+    <section id="structure" class="hidden space-y-6">
+        <div class="bg-white rounded-xl shadow p-6">
+            <h2 class="text-2xl font-bold mb-2">Project Structure Explorer</h2>
+            <p class="mb-6 text-gray-600">Explore the critical files in the <code>my-php-app</code> directory. Items marked with <span class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded font-bold">NEW</span> have been added for testing.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 h-[600px]">
+                <!-- File Tree -->
+                <div class="bg-slate-900 rounded-lg p-4 text-green-400 font-mono text-sm overflow-y-auto h-full">
+                    <div class="mb-2 text-gray-400">my-php-app/</div>
+                    <ul class="pl-4 space-y-2">
+                        <!-- Github CI -->
+                        <li onclick="showFileDetails('github-wf')" class="file-item p-1 rounded hover:text-white transition-colors flex justify-between"><span>📂 .github/workflows/ci.yml</span> <span class="text-xs bg-green-600 text-white px-1 rounded ml-2">NEW</span></li>
+
+                        <!-- Source and its contents -->
+                        <li onclick="showFileDetails('src')" class="file-item p-1 rounded hover:text-white transition-colors">📁 src/</li>
+                        <li onclick="showFileDetails('greeting')" class="file-item pl-4 p-1 rounded hover:text-white transition-colors">📄 Greeting.php</li>
+
+                        <!-- Tests and its contents -->
+                        <li onclick="showFileDetails('tests-dir')" class="file-item p-1 rounded hover:text-white transition-colors flex justify-between"><span>📁 tests/</span> <span class="text-xs bg-green-600 text-white px-1 rounded ml-2">NEW</span></li>
+                        <li onclick="showFileDetails('test-file')" class="file-item pl-4 p-1 rounded hover:text-white transition-colors flex justify-between"><span>📄 GreetingTest.php</span></li>
+
+                        <!-- Root Files -->
+                        <li onclick="showFileDetails('composer')" class="file-item p-1 rounded hover:text-white transition-colors">📄 composer.json</li>
+                        <li onclick="showFileDetails('docker-compose')" class="file-item p-1 rounded hover:text-white transition-colors">🐳 docker-compose.yaml</li>
+                        <li onclick="showFileDetails('dockerfile')" class="file-item p-1 rounded hover:text-white transition-colors">🐳 Dockerfile</li>
+                        <li onclick="showFileDetails('index')" class="file-item p-1 rounded hover:text-white transition-colors">🐘 index.php</li>
+                    </ul>
+                </div>
+
+                <!-- Details Pane -->
+                <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-lg p-6 relative h-full flex flex-col overflow-hidden">
+                    <div id="file-detail-placeholder" class="absolute inset-0 flex items-center justify-center text-gray-400">
+                        Select a file to view source code & details
+                    </div>
+                    <div id="file-detail-content" class="hidden h-full flex flex-col">
+                        <!-- Header Info -->
+                        <div class="mb-4">
+                            <h3 id="detail-title" class="text-xl font-bold text-docker mb-2"></h3>
+                            <p id="detail-desc" class="text-sm text-gray-700 leading-relaxed"></p>
+                            <div class="bg-white p-2 rounded border border-gray-200 mt-2 inline-block">
+                                <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide mr-2">Role:</span>
+                                <span id="detail-role" class="text-sm font-medium text-slate-800"></span>
+                            </div>
+                        </div>
+
+                        <!-- Code Preview Area -->
+                        <div class="flex-grow bg-slate-900 rounded-lg overflow-hidden flex flex-col">
+                            <div class="bg-slate-800 px-4 py-2 text-xs text-gray-400 font-mono border-b border-slate-700 flex justify-between items-center">
+                                <span>Source Code Preview</span>
+                                <button onclick="copyCurrentCode()" class="text-xs bg-slate-700 hover:bg-slate-600 text-gray-300 px-2 py-1 rounded transition-colors">Copy Code</button>
+                            </div>
+                            <div class="overflow-auto flex-grow relative">
+                                <pre class="m-0 h-full"><code id="detail-code" class="h-full text-gray-200"></code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CI/CD PIPELINE VIEW -->
+    <section id="cicd" class="hidden space-y-6">
+        <div class="bg-white rounded-xl shadow p-6">
+            <h2 class="text-2xl font-bold mb-6">CI/CD Pipeline Integration</h2>
+            <p class="mb-6 text-gray-600">We have integrated a standard <strong>GitHub Actions</strong> pipeline. Every time you push code to the repository, this pipeline will automatically install dependencies and run your PHPUnit tests.</p>
+
+            <!-- Visualization -->
+            <div class="flex flex-col md:flex-row justify-between items-center bg-slate-50 p-8 rounded-xl border border-slate-200 mb-8 overflow-x-auto">
+                <div class="pipeline-step flex flex-col items-center p-4 bg-white shadow rounded-lg w-40 mb-4 md:mb-0">
+                    <span class="text-2xl mb-2">💻</span>
+                    <span class="font-bold text-gray-700">Code Push</span>
+                    <span class="text-xs text-gray-500 text-center">Developer pushes to GitHub</span>
+                </div>
+                <div class="pipeline-step flex flex-col items-center p-4 bg-white shadow rounded-lg w-40 mb-4 md:mb-0">
+                    <span class="text-2xl mb-2">📥</span>
+                    <span class="font-bold text-gray-700">Checkout</span>
+                    <span class="text-xs text-gray-500 text-center">GitHub pulls code</span>
+                </div>
+                <div class="pipeline-step flex flex-col items-center p-4 bg-white shadow rounded-lg w-40 mb-4 md:mb-0">
+                    <span class="text-2xl mb-2">📦</span>
+                    <span class="font-bold text-gray-700">Install Deps</span>
+                    <span class="text-xs text-gray-500 text-center">Composer Install (Dev)</span>
+                </div>
+                <div class="flex flex-col items-center p-4 bg-white shadow rounded-lg w-40 border-2 border-green-400">
+                    <span class="text-2xl mb-2">🧪</span>
+                    <span class="font-bold text-green-700">Run Tests</span>
+                    <span class="text-xs text-gray-500 text-center">PHPUnit executes</span>
+                </div>
+            </div>
+
+            <!-- Update Script -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="text-lg font-bold mb-3 flex items-center"><span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mr-2">ACTION</span> Quick Scaffold Script</h3>
+                    <p class="text-sm text-gray-600 mb-4">Run this bash command in your project root to generate the test file and CI workflow instantly. <span class="text-green-600 font-bold">Updated for separate tests/ folder.</span></p>
+                    <div class="bg-slate-900 rounded-lg p-4 relative group">
+                            <pre class="text-green-400 text-xs font-mono overflow-x-auto">
+mkdir -p tests .github/workflows
+
+# Create Test File (with Namespace)
+cat > tests/GreetingTest.php << 'EOF'
+                                <?php
+namespace App\Tests;
+
+use PHPUnit\Framework\TestCase;
+use App\Greeting;
+
+class GreetingTest extends TestCase {
+    public function testSayHello() {
+        $greeting = new Greeting();
+        $this->assertEquals("Hello, Testing!", $greeting->sayHello("Testing"));
+    }
+}
+EOF
+
+# Create CI Workflow
+cat > .github/workflows/ci.yml << 'EOF'
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: Install Dependencies
+        run: composer install --prefer-dist
+      - name: Run Tests
+        run: ./vendor/bin/phpunit tests
+EOF
+</pre>
+                        <button onclick="copyScaffold()" class="absolute top-2 right-2 bg-slate-700 hover:bg-slate-600 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">Copy Script</button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-bold mb-3">Implementation Details</h3>
+                    <ul class="space-y-4">
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <div>
+                                <strong class="text-sm text-gray-800">Folder Separation:</strong>
+                                <p class="text-xs text-gray-600">We now keep <code>tests/</code> at the root level, separate from <code>src/</code>. This is the standard best practice.</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <div>
+                                <strong class="text-sm text-gray-800">Autoload Dev:</strong>
+                                <p class="text-xs text-gray-600">We updated <code>composer.json</code> with <code>autoload-dev</code> to map the <code>App\Tests\</code> namespace to the <code>tests/</code> folder.</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-green-500 mr-2">✓</span>
+                            <div>
+                                <strong class="text-sm text-gray-800">Namespaced Tests:</strong>
+                                <p class="text-xs text-gray-600">The test file now uses <code>namespace App\Tests;</code> to avoid conflicts and maintain a clean structure.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONFIGURATION & GOTCHAS VIEW -->
+    <section id="config" class="hidden space-y-6">
+        <div class="bg-white rounded-xl shadow p-6">
+            <h2 class="text-2xl font-bold mb-6">Configuration Intelligence (Crucial)</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Issue 1: Volume Masking -->
+                <div class="border rounded-xl overflow-hidden hover:shadow-lg transition-shadow">
+                    <div class="bg-red-50 p-4 border-b border-red-100">
+                        <h3 class="font-bold text-red-700 text-lg flex items-center">
+                            <span class="text-2xl mr-2">⚠️</span> Issue 1: Volume Masking
+                        </h3>
+                    </div>
+                    <div class="p-6">
+                        <p class="text-sm text-gray-700 mb-4">
+                            <strong>Problem:</strong> <code>docker-compose</code> mounts your local directory (<code>./</code>) to <code>/var/www/html</code>. Since your local machine likely lacks a <code>vendor/</code> folder, this mount overwrites and hides the <code>vendor/</code> folder that was generated inside the container during build.
+                        </p>
+                        <div class="bg-green-50 p-4 rounded-l border-l-4 border-green-500">
+                            <h4 class="font-bold text-green-800 text-sm mb-1">The Solution: Anonymous Volumes</h4>
+                            <code class="block text-xs bg-slate-800 text-green-400 p-2 rounded">
+                                volumes:<br>
+                                &nbsp;&nbsp;- ./:/var/www/html<br>
+                                &nbsp;&nbsp;- /var/www/html/vendor # PROTECTED
+                            </code>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Issue 2: Naming Conventions -->
+                <div class="border rounded-xl overflow-hidden hover:shadow-lg transition-shadow">
+                    <div class="bg-orange-50 p-4 border-b border-orange-100">
+                        <h3 class="font-bold text-orange-700 text-lg flex items-center">
+                            <span class="text-2xl mr-2">⚠️</span> Issue 2: Composer Naming
+                        </h3>
+                    </div>
+                    <div class="p-6">
+                        <p class="text-sm text-gray-700 mb-4">
+                            <strong>Problem:</strong> Composer requires package names to be strictly lowercase.
+                        </p>
+                        <div class="space-y-4">
+                            <div class="flex items-center p-3 bg-green-50 rounded border border-green-200">
+                                <span class="text-xl mr-3">✅</span>
+                                <div>
+                                    <div class="text-xs text-green-600 font-bold uppercase">Correct</div>
+                                    <code class="text-sm text-gray-800">"name": "helloworld/php-app"</code>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TROUBLESHOOTER VIEW -->
+    <section id="troubleshoot" class="hidden space-y-6">
+        <div class="bg-white rounded-xl shadow p-6 min-h-[500px]">
+            <h2 class="text-2xl font-bold mb-2">Interactive Troubleshooter</h2>
+            <p class="mb-6 text-gray-600">Encountering an error? Select the symptom below to get a diagnosis and fix.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="md:col-span-1 space-y-4">
+                    <label class="block text-sm font-medium text-gray-700">What error message are you seeing?</label>
+                    <select id="error-selector" onchange="diagnose()" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-docker focus:border-docker sm:text-sm rounded-md border shadow-sm">
+                        <option value="">-- Select an Error --</option>
+                        <option value="vendor-missing">Fatal error: Failed opening required './vendor/autoload.php'</option>
+                        <option value="regex-fail">Error: Does not match the regex pattern ^[a-z0-9]...</option>
+                        <option value="port-conflict">Bind for 0.0.0.0:8080 failed: port is already allocated</option>
+                    </select>
+                </div>
+
+                <div class="md:col-span-2">
+                    <div id="diagnosis-card" class="hidden bg-white border rounded-xl shadow-lg overflow-hidden">
+                        <div id="diag-header" class="p-4 bg-gray-50 border-b">
+                            <h3 id="diag-title" class="font-bold text-lg text-gray-800"></h3>
+                        </div>
+                        <div class="p-6 space-y-4">
+                            <div>
+                                <span class="px-2 py-1 text-xs font-bold bg-red-100 text-red-800 rounded uppercase">The Cause</span>
+                                <p id="diag-cause" class="mt-2 text-gray-600"></p>
+                            </div>
+                            <div class="border-t pt-4">
+                                <span class="px-2 py-1 text-xs font-bold bg-green-100 text-green-800 rounded uppercase">The Fix</span>
+                                <div id="diag-fix" class="mt-2 text-gray-800"></div>
+                            </div>
+                            <div class="bg-slate-800 text-white p-3 rounded font-mono text-sm mt-4" id="diag-cmd-container">
+                                <span class="text-gray-400">$</span> <span id="diag-cmd"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="diagnosis-empty" class="h-full flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl p-8">
+                        <svg class="w-16 h-16 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                        <p>Select an error from the dropdown to start diagnosis.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- Footer -->
+<footer class="bg-white mt-12 py-6 border-t">
+    <div class="max-w-7xl mx-auto px-4 text-center text-gray-500 text-sm">
+        <p>Generated based on source project documentation.</p>
+    </div>
+</footer>
+
+<!-- JavaScript Logic -->
+<script>
+    // --- DATA STORE ---
+    const projectData = {
+        files: {
+            'github-wf': {
+                title: '.github/workflows/ci.yml',
+                desc: 'The GitHub Actions Workflow definition. It defines a job "test" that runs on ubuntu-latest, sets up PHP 8.2, installs dependencies via Composer, and runs the tests.',
+                role: 'CI Pipeline Definition',
+                content: `name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Install Dependencies
+        run: composer install --prefer-dist
+
+      - name: Run Tests
+        # Now points to the tests directory
+        run: ./vendor/bin/phpunit tests`
+            },
+            'tests-dir': {
+                title: 'tests/',
+                desc: 'The directory containing your PHPUnit tests. Keeping this separate from "src/" is standard best practice to keep production code clean.',
+                role: 'Test Suite Directory',
+                content: '// This is a directory for tests. Ideally mapped to App\\Tests via autoload-dev.'
+            },
+            'test-file': {
+                title: 'tests/GreetingTest.php',
+                desc: 'A dummy test case extending PHPUnit\\Framework\\TestCase. Updated to use the App\\Tests namespace.',
+                role: 'Unit Test',
+                content: `<?php
+namespace App\\Tests;
+
+use PHPUnit\\Framework\\TestCase;
+use App\\Greeting;
+
+class GreetingTest extends TestCase {
+    public function testSayHello() {
+        $greeting = new Greeting();
+        // Assert that the output matches expectations
+        $this->assertEquals(
+            "Hello, Testing!",
+            $greeting->sayHello("Testing")
+        );
+    }
+}`
+            },
+            'src': {
+                title: 'Source Directory (src/)',
+                desc: 'Contains your PHP source code classes. This directory is mapped to the "App" namespace via PSR-4 autoloading in composer.json.',
+                role: 'Application Logic Storage',
+                content: '// Directory - No direct content to display.'
+            },
+            'greeting': {
+                title: 'Greeting.php',
+                desc: 'A sample PHP class located in src/. It contains a method "sayHello()" to demonstrate that autoloading is working correctly.',
+                role: 'Example Class / Logic',
+                content: `<?php
+namespace App;
+
+class Greeting {
+    public function sayHello(string $name): string {
+        return "Hello, " . $name . "!";
+    }
+}`
+            },
+            'composer': {
+                title: 'composer.json',
+                desc: 'Defines project dependencies. UPDATED with "autoload-dev" to map "App\\Tests" to the "tests/" directory.',
+                role: 'Dependency & Autoload Configuration',
+                content: `{
+  "type": "project",
+  "name": "helloworld/php-app",
+  "description": "Hello World PHP Application",
+  "minimum-stability": "stable",
+  "license": "proprietary",
+  "require": {},
+  "require-dev": {
+    "phpunit/phpunit": "^10.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "App\\\\Tests\\\\": "tests/"
+    }
+  }
+}`
+            },
+            'docker-compose': {
+                title: 'docker-compose.yaml',
+                desc: 'Orchestrates the container. It maps ports (8080:80) and handles volumes. This is where the fix for the "Volume Masking" issue lives.',
+                role: 'Container Orchestration & Volume Config',
+                content: `services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - /var/www/html/vendor # Anonymous volume to protect vendor`
+            },
+            'dockerfile': {
+                title: 'Dockerfile',
+                desc: 'Multi-stage build script. Stage 1 installs Composer dependencies. Stage 2 sets up PHP-Apache and copies files. Note: We use --no-dev here for production optimization.',
+                role: 'Image Build Instructions',
+                content: `# syntax=docker/dockerfile:1
+
+###### Composer Stage ######
+FROM composer:2.3 as composer
+
+###### PHP Base ######
+FROM php:8.2-apache
+
+RUN apt-get update && apt-get install -y \\
+    git \\
+    zip \\
+    unzip
+
+COPY --from=composer:2.3 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+COPY src/ ./src/
+COPY index.php .
+COPY composer.json .
+
+# Install Prod deps only (Tests run in CI)
+RUN composer install --no-dev --optimize-autoloader
+
+#CMD ["php", "-S", "0.0.0.0:80", "index.php"]`
+            },
+            'index': {
+                title: 'index.php',
+                desc: 'The entry point of the application. It requires "vendor/autoload.php" and instantiates the Greeting class.',
+                role: 'App Entry Point',
+                content: `<?php
+
+require_once './vendor/autoload.php';
+
+use App\\Greeting;
+
+$greeting = new Greeting();
+echo $greeting->sayHello(name: "World");`
+            }
+        },
+        errors: {
+            'vendor-missing': {
+                title: 'Missing Vendor Folder / Autoload Failed',
+                cause: 'The local volume mount (./:/var/www/html) overwrote the container\'s internal filesystem, hiding the vendor folder that was built during the Docker build process.',
+                fix: 'Add an anonymous volume for /var/www/html/vendor in docker-compose.yaml to protect it from being overwritten.',
+                cmd: 'docker-compose down -v && docker-compose up --build'
+            },
+            'regex-fail': {
+                title: 'Composer JSON Schema Mismatch',
+                cause: 'You used Capital Letters in your composer.json "name" field (e.g., "HelloWorld/App"). Composer requires strictly lowercase names.',
+                fix: 'Edit composer.json and change the name to lowercase (e.g., "helloworld/app").',
+                cmd: 'docker-compose up --build'
+            },
+            'port-conflict': {
+                title: 'Port 8080 Already Allocated',
+                cause: 'Another process (or a previous instance of this container) is already using port 8080 on your host machine.',
+                fix: 'Stop the running container or change the port mapping in docker-compose.yaml (e.g., "8081:80").',
+                cmd: 'docker stop $(docker ps -a -q)'
+            }
+        }
+    };
+
+    // --- NAVIGATION ---
+    function switchTab(tabId) {
+        // Hide all sections
+        document.querySelectorAll('section').forEach(el => el.classList.add('hidden'));
+        // Show target section
+        document.getElementById(tabId).classList.remove('hidden');
+
+        // Update buttons
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+    }
+
+    // --- FILE STRUCTURE INTERACTION ---
+    function showFileDetails(fileKey) {
+        const data = projectData.files[fileKey];
+        if (!data) return;
+
+        document.getElementById('file-detail-placeholder').classList.add('hidden');
+        document.getElementById('file-detail-content').classList.remove('hidden');
+
+        document.getElementById('detail-title').innerText = data.title;
+        document.getElementById('detail-desc').innerText = data.desc;
+        document.getElementById('detail-role').innerText = data.role;
+
+        // Set code content and highlight
+        const codeEl = document.getElementById('detail-code');
+        codeEl.textContent = data.content;
+
+        // Reset Highlight.js state
+        codeEl.removeAttribute('data-highlighted');
+
+        // Detect language for highlight.js
+        codeEl.className = 'h-full text-gray-200'; // Reset
+        if(fileKey === 'composer') codeEl.classList.add('language-json');
+        else if(fileKey === 'docker-compose' || fileKey === 'github-wf') codeEl.classList.add('language-yaml');
+        else if(fileKey === 'dockerfile') codeEl.classList.add('language-dockerfile');
+        else if(fileKey.includes('php') || fileKey === 'greeting' || fileKey === 'index' || fileKey === 'test-file') codeEl.classList.add('language-php');
+
+        hljs.highlightElement(codeEl);
+
+        // Highlight active item
+        document.querySelectorAll('.file-item').forEach(el => el.classList.remove('active-file', 'font-bold'));
+        event.target.closest('li').classList.add('active-file', 'font-bold');
+    }
+
+    // --- READINESS TRACKER ---
+    function updateReadiness() {
+        const checks = ['check-docker', 'check-git', 'check-files', 'check-run'];
+        const total = checks.length;
+        let checked = 0;
+
+        checks.forEach(id => {
+            if(document.getElementById(id).checked) checked++;
+        });
+
+        const percent = Math.round((checked / total) * 100);
+
+        document.getElementById('readiness-percent').innerText = percent + '%';
+        document.getElementById('progress-bar').style.width = percent + '%';
+
+        // Color change on complete
+        if (percent === 100) {
+            document.getElementById('progress-bar').classList.remove('bg-docker');
+            document.getElementById('progress-bar').classList.add('bg-green-500');
+        }
+    }
+
+    // --- TROUBLESHOOTER LOGIC ---
+    function diagnose() {
+        const errorKey = document.getElementById('error-selector').value;
+        const emptyState = document.getElementById('diagnosis-empty');
+        const card = document.getElementById('diagnosis-card');
+
+        if (!errorKey) {
+            emptyState.classList.remove('hidden');
+            card.classList.add('hidden');
+            return;
+        }
+
+        const err = projectData.errors[errorKey];
+
+        emptyState.classList.add('hidden');
+        card.classList.remove('hidden');
+
+        document.getElementById('diag-title').innerText = err.title;
+        document.getElementById('diag-cause').innerText = err.cause;
+        document.getElementById('diag-fix').innerText = err.fix;
+        document.getElementById('diag-cmd').innerText = err.cmd;
+    }
+
+    // --- CLIPBOARD LOGIC ---
+    // Robust fallback for iframes where navigator.clipboard is blocked
+    function fallbackCopyText(text) {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+
+        // Ensure it's not visible but part of the DOM
+        textArea.style.top = "0";
+        textArea.style.left = "0";
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+
+        try {
+            const successful = document.execCommand('copy');
+            if(successful) {
+                console.log('Fallback: Copying text command was successful');
+            } else {
+                console.error('Fallback: Copying text command was unsuccessful');
+            }
+        } catch (err) {
+            console.error('Fallback: Oops, unable to copy', err);
+        }
+
+        document.body.removeChild(textArea);
+    }
+
+    function copyToClipboard(text) {
+        // Try standard API first, then fallback
+        if (navigator.clipboard && navigator.permissions) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Copied: ' + text);
+            }).catch(err => {
+                // If blocked, use fallback
+                fallbackCopyText(text);
+                alert('Copied: ' + text);
+            });
+        } else {
+            fallbackCopyText(text);
+            alert('Copied: ' + text);
+        }
+    }
+
+    function copyCurrentCode() {
+        const code = document.getElementById('detail-code').textContent;
+
+        if (navigator.clipboard && navigator.permissions) {
+            navigator.clipboard.writeText(code).then(() => {
+                alert('Code copied to clipboard!');
+            }).catch(err => {
+                fallbackCopyText(code);
+                alert('Code copied to clipboard!');
+            });
+        } else {
+            fallbackCopyText(code);
+            alert('Code copied to clipboard!');
+        }
+    }
+
+    function copyScaffold() {
+        const script = `mkdir -p tests .github/workflows
+
+# Create Test File (with Namespace)
+cat > tests/GreetingTest.php << 'EOF'
+<?php
+namespace App\\Tests;
+
+use PHPUnit\\Framework\\TestCase;
+use App\\Greeting;
+
+class GreetingTest extends TestCase {
+    public function testSayHello() {
+        $greeting = new Greeting();
+        $this->assertEquals("Hello, Testing!", $greeting->sayHello("Testing"));
+    }
+}
+EOF
+
+# Create CI Workflow
+cat > .github/workflows/ci.yml << 'EOF'
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: Install Dependencies
+        run: composer install --prefer-dist
+      - name: Run Tests
+        run: ./vendor/bin/phpunit tests
+EOF`;
+        if (navigator.clipboard && navigator.permissions) {
+            navigator.clipboard.writeText(script).then(() => {
+                alert('Scaffold script copied! Paste it into your terminal.');
+            }).catch(err => {
+                fallbackCopyText(script);
+                alert('Scaffold script copied! Paste it into your terminal.');
+            });
+        } else {
+            fallbackCopyText(script);
+            alert('Scaffold script copied! Paste it into your terminal.');
+        }
+    }
+
+    // --- CHARTS ---
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctxStack = document.getElementById('stackChart').getContext('2d');
+
+        new Chart(ctxStack, {
+            type: 'doughnut',
+            data: {
+                labels: ['Docker (Infra)', 'PHP (Backend)', 'Composer (Deps)', 'Apache (Server)', 'CI/GitHub Actions'],
+                datasets: [{
+                    data: [25, 30, 15, 15, 15],
+                    backgroundColor: [
+                        '#0db7ed', // Docker Blue
+                        '#777bb4', // PHP Purple
+                        '#e0e0e0', // Gray
+                        '#d946ef', // Pinkish
+                        '#22c55e'  // Green for CI
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ' ' + context.label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+</body>
+</html>
